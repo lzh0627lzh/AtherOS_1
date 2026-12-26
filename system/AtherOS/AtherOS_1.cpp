@@ -1,3 +1,7 @@
+#define _HAS_STD_BYTE 0
+#include <windows.h>
+#include "Big_char.h"
+#include "Hash.h"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -7,19 +11,16 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <random>
 #include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <windows.h>
-#include <limits>
-#include "Big_char.h"
-#include "Hash.h"
 
-using namespace std;
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
@@ -38,6 +39,15 @@ struct SettingData {
     string Hash_4;
 } setting;
 
+struct AppData {
+    string name;
+    string executable;
+    string version;
+    string author;
+} app[20];
+
+int app_num = 0;
+
 namespace other {
 vector<string> input();
 }; // namespace other
@@ -50,7 +60,7 @@ void init_setting(json &j) {
     string path = "..\\AtherOS_File\\setting.json";
     ifstream fin(path);
     j["system_download"] = false;
-    j["AtherOS_version"] = "1.0.1(2610.1030)";
+    j["AtherOS_version"] = "1.1.1(2612.1110)";
     j["AtherOS_vnum"] = 1011;
     j["Welcome_word"] = "欢迎!";
     j["Hash_1"] = Hash1("123456");
@@ -61,25 +71,6 @@ void init_setting(json &j) {
     fout << j.dump(4);
     fout.close();
 }
-
-json LoadSetting() {
-    string path = "..\\AtherOS_File\\setting.json";
-    fs::create_directories("..\\AtherOS_File");
-    ifstream fin(path);
-    json j;
-    if (!fin.is_open()) {
-        init_setting(j);
-        fin.open(path);
-    }
-    try {
-        fin >> j;
-    } catch (const json::parse_error &e) {
-        init_setting(j);
-    }
-    fin.close();
-    return j;
-}
-
 void InputSetting() {
     string path = "..\\AtherOS_File\\setting.json";
     fs::create_directories("..\\AtherOS_File");
@@ -104,6 +95,51 @@ void InputSetting() {
     setting.Hash_3 = j.value<string>("Hash_3", Hash3("123456"));
     setting.Hash_4 = j.value<string>("Hash_4", Hash4("123456"));
     return;
+}
+
+json LoadSetting() {
+    string path = "..\\AtherOS_File\\setting.json";
+    fs::create_directories("..\\AtherOS_File");
+    ifstream fin(path);
+    json j;
+    if (!fin.is_open()) {
+        init_setting(j);
+        fin.open(path);
+    }
+    try {
+        fin >> j;
+    } catch (const json::parse_error &e) {
+        init_setting(j);
+    }
+    fin.close();
+    return j;
+}
+
+void input_appjson() {
+    fs::path root = R"(..\..\app)";
+    try {
+        for (const auto &entry : fs::recursive_directory_iterator(root)) {
+            if (entry.is_regular_file() && entry.path().filename() == "app.json") {
+                std::ifstream fin(entry.path());
+                if (fin.is_open()) {
+                    json j;
+                    try {
+                        fin >> j;
+                    } catch (const json::parse_error &e) {
+                        continue;
+                    }
+                    app_num++;
+                    app[app_num].name = j["name"].get<std::string>();
+                    app[app_num].executable = j["executable"].get<std::string>();
+                    app[app_num].version = j["version"].get<std::string>();
+                    app[app_num].author = j["author"].get<std::string>();
+                    fin.close();
+                }
+            }
+        }
+    } catch (const fs::filesystem_error &e) {
+        std::cerr << "Error: " << e.what() << '\n';
+    }
 }
 
 void init_log(json &j) {
@@ -393,7 +429,8 @@ void Help() {
     cout << "3. change password 更改密码" << '\n';
     cout << "4. clean           清空屏幕" << '\n';
     cout << "5. log             日志功能" << '\n';
-    cout << "6. help            查看帮助" << '\n';
+    cout << "6. app             进入应用列表" << '\n';
+    cout << "7. help            查看帮助" << '\n';
     return;
 }
 
@@ -405,6 +442,7 @@ void Clean() {
 
 void Ather_Exit() {
     cout << "系统即将退出";
+    cout.flush();
     Sleep(1000);
     exit(1);
     return;
@@ -432,69 +470,109 @@ void ShowLog() {
     }
 }
 
+void App() {
+    cout << "=================App Centre=================" << '\n';
+    cout << "0. exit         退出应用中心" << '\n';
+    cout.flush();
+    for (int i = 1; i <= app_num; i++) {
+        cout << i << ". " << app[i].name << '\n';
+    }
+    while (true) {
+        cout << ">";
+        cout.flush();
+        int op;
+        cin >> op;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        if (op == 0) {
+            system("cls");
+            return;
+        } else if (op >= 1 && op <= app_num) {
+            std::string start = "start \"\" \"" + app[op].executable + "\"";
+            string l = "app: start " + app[op].name;
+            Log(l);
+            system(start.c_str());
+        } else {
+            cout << "无效编号\n";
+        }
+        cout.flush();
+    }
+    return;
+}
+
+void ather(vector<string> tokens, string perm) {
+    int num = tokens.size();
+    if (perm != "user" && perm != "system" && perm != "sudo") {
+        Log("safe: deny unauthorized requests");
+        return;
+    }
+    if (num == 0)
+        return;
+    if (num == 1 && tokens[0] == "time") {
+        Log("shell: execute time");
+        Time();
+    } else if (num == 1 && tokens[0] == "about") {
+        Log("shell: execute about");
+        About();
+    } else if (num == 2 && tokens[0] == "change" && tokens[1] == "password") {
+        Log("shell: execute change password");
+        Change_Password();
+    } else if (num == 1 && tokens[0] == "help") {
+        Log("shell: execute help");
+        Help();
+    } else if (num == 1 && tokens[0] == "clean") {
+        Log("shell: execute clean");
+        Clean();
+    } else if (num == 1 && tokens[0] == "exit") {
+        Log("shell: execute exit");
+        Ather_Exit();
+    } else if (num == 1 && tokens[0] == "app") {
+        Log("shell: execute app");
+        App();
+    } else if (num == 1 && tokens[0] == "log") {
+        Log("shell: excute log");
+        while (true) {
+            int op1;
+            cout << "0.退出 " << "1.打印日志 " << "2.清空日志 ";
+            cout.flush();
+            cin >> op1;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            if (op1 == 0) {
+                break;
+            } else if (op1 == 1) {
+                ShowLog();
+            } else if (op1 == 2) {
+                int op2;
+                json j;
+                cout << "确定清空日志吗?\n1. 确定  2. 不了";
+                cout.flush();
+                cin >> op2;
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                if (op2 == 1) {
+                    string path = R"(..\AtherOS_File\Ather_log.json)";
+                    init_log(j);
+                    ofstream fout(path);
+                    if (fout.is_open()) {
+                        fout << j.dump(4);
+                        fout.close();
+                    }
+                }
+                cout.flush();
+            }
+        }
+        cout.flush();
+    } else {
+        cout << "未知指令，请重新输入" << '\n';
+        cout.flush();
+    }
+    cout.flush();
+}
+
 void ShellLoop() {
     while (true) {
         cout << "AtherOS> ";
         cout.flush();
         vector<string> tokens = other::input();
-        int num = tokens.size();
-        if (num == 0)
-            continue;
-        if (num == 1 && tokens[0] == "time") {
-            Log("shell: execute time");
-            Time();
-        } else if (num == 1 && tokens[0] == "about") {
-            Log("shell: execute about");
-            About();
-        } else if (num == 2 && tokens[0] == "change" && tokens[1] == "password") {
-            Log("shell: execute change password");
-            Change_Password();
-        } else if (num == 1 && tokens[0] == "help") {
-            Log("shell: execute help");
-            Help();
-        } else if (num == 1 && tokens[0] == "clean") {
-            Log("shell: execute clean");
-            Clean();
-        } else if (num == 1 && tokens[0] == "exit") {
-            Log("shell: execute exit");
-            Ather_Exit();
-        } else if (num == 1 && tokens[0] == "log") {
-            Log("shell: excute log");
-            while (true) {
-                int op1;
-                cout << "0.退出 " << "1.打印日志 " << "2.清空日志 ";
-                cout.flush();
-                cin >> op1;
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                if (op1 == 0) {
-                    break;
-                } else if (op1 == 1) {
-                    ShowLog();
-                } else if (op1 == 2) {
-                    int op2;
-                    json j;
-                    cout << "确定清空日志吗?\n1. 确定  2. 不了";
-                    cout.flush();
-                    cin >> op2;
-                    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                    if (op2 == 1) {
-                        string path = R"(..\AtherOS_File\Ather_log.json)";
-                        init_log(j);
-                        ofstream fout(path);
-                        if (fout.is_open()) {
-                            fout << j.dump(4);
-                            fout.close();
-                        }
-                    }
-                    cout.flush();
-                }
-            }
-            cout.flush();
-        } else {
-            cout << "未知指令，请重新输入" << '\n';
-            cout.flush();
-        }
-        cout.flush();
+        ather(tokens, "user");
     }
 }
 
@@ -533,6 +611,7 @@ int main() {
     SetConsoleCP(CP_UTF8);
     LoadSetting();
     InputSetting();
+    input_appjson();
     if (!system_download()) {
         download_s();
     }

@@ -18,7 +18,7 @@ g++ -g AtherOS_1.cpp -o AtherOS_1.exe
 ## Version
 AtherOS 1
 
-1.1.0(2611.1100)
+1.1.1(2612.1110)
 
 2026/11/20
 

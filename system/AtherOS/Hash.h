@@ -12,7 +12,7 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
-#include <vector>=
+#include <vector>
 using namespace std;
 
 string byte2hex(unsigned char c) {

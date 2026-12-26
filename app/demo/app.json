@@ -1,0 +1,6 @@
+{
+    "name":"demo",
+    "executable":"../../app/demo/demo.exe",
+    "version":"1.0.0(2026/12/7)",
+    "author":"lzh"
+}
