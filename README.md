@@ -12,18 +12,32 @@ A command-line simulator written in C++ for Windows.
 ## Build
 
 ```bash
-g++ -g AtherOS_1.cpp -o AtherOS_1.exe
+@echo off
+chcp 65001 >nul
+echo 开始编译
+
+for /r %%f in (*.cpp) do (
+    echo.
+    echo [编译] %%f
+    g++ "%%f" -o "%%~dpnf.exe" -std=c++17
+    if %errorlevel% equ 0 (
+        echo 编译成功: %%~nf.exe
+    ) else (
+        echo 编译失败: %%f
+    )
+)
+
+echo.
+echo ===== 全部编译流程结束 =====
+pause
 ```
 
 ## Version
 AtherOS 1
 
-1.1.1(2612.1110)
+1.1.2(2701.1120)
 
-2026/11/20
-
-## Update Notes
-- Resolved several known issues.
+2027/1/1
 
 ## Notice
 This is a simulation project, NOT a real operating system kernel.

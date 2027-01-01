@@ -20,7 +20,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
@@ -50,6 +49,8 @@ int app_num = 0;
 
 namespace other {
 vector<string> input();
+bool is_valid_integer(const string &s);
+int inint();
 }; // namespace other
 using namespace other;
 
@@ -60,7 +61,7 @@ void init_setting(json &j) {
     string path = "..\\AtherOS_File\\setting.json";
     ifstream fin(path);
     j["system_download"] = false;
-    j["AtherOS_version"] = "1.1.1(2612.1110)";
+    j["AtherOS_version"] = "1.1.2(2701.1120)";
     j["AtherOS_vnum"] = 1011;
     j["Welcome_word"] = "欢迎!";
     j["Hash_1"] = Hash1("123456");
@@ -87,7 +88,7 @@ void InputSetting() {
     }
     fin.close();
     setting.system_download = j.value<bool>("system_download", true);
-    setting.AtherOS_version = j.value<string>("AtherOS_version", "1.1.0(2611.1027)");
+    setting.AtherOS_version = j.value<string>("AtherOS_version", "1.1.2(2701.1120)");
     setting.AtherOS_vnum = j.value<int>("AtherOS_vnum", 1100);
     setting.Welcome_word = j.value<string>("Welcome_word", "欢迎!");
     setting.Hash_1 = j.value<string>("Hash_1", Hash1("123456"));
@@ -469,7 +470,7 @@ void ShowLog() {
         cout << '[' << entry["time"].get<string>() << "] " << entry["msg"].get<string>() << '\n';
     }
 }
-
+/// @brief 
 void App() {
     cout << "=================App Centre=================" << '\n';
     cout << "0. exit         退出应用中心" << '\n';
@@ -478,19 +479,34 @@ void App() {
         cout << i << ". " << app[i].name << '\n';
     }
     while (true) {
-        cout << ">";
+        cout << "App> ";
         cout.flush();
         int op;
-        cin >> op;
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        op = inint();
         if (op == 0) {
             system("cls");
             return;
         } else if (op >= 1 && op <= app_num) {
-            std::string start = "start \"\" \"" + app[op].executable + "\"";
-            string l = "app: start " + app[op].name;
-            Log(l);
-            system(start.c_str());
+            cout << "0.退出" << '\n';
+            cout << "1.打开应用" << '\n';
+            cout << "2.应用详情" << '\n';
+            cout << "> ";
+            cout.flush();
+            int x;
+            x = inint();
+            if (x == 0) {
+                continue;
+            } else if (x == 1) {
+                std::string start = "start \"" + app[op].executable + "\"";
+                string l = "app: start " + app[op].name;
+                Log(l);
+                system(start.c_str());
+            } else if (x == 2) {
+                cout << "1.应用名称: " << app[op].name << '\n';
+                cout << "2.应用版本: " << app[op].version << '\n';
+                cout << "3.应用作者: " << app[op].author << '\n';
+                continue;
+            }
         } else {
             cout << "无效编号\n";
         }
@@ -598,6 +614,48 @@ vector<string> input() {
     if (!cur.empty())
         args.push_back(cur);
     return args;
+}
+bool is_valid_integer(const string &s) {
+    if (s.empty())
+        return false;
+    int i = 0;
+    if (s[0] == '+' || s[0] == '-') {
+        if (s.size() == 1)
+            return false;
+        i = 1;
+    }
+    for (; i < s.size(); i++) {
+        if (s[i] < '0' || s[i] > '9')
+            return false;
+    }
+    return true;
+}
+int inint() {
+    while (true) {
+        vector<string> line = input();
+        if (line.empty())
+            continue;
+        if (line.size() != 1) {
+            cout << "输入违法，请重新输入\n>";
+            continue;
+        }
+        string s = line[0];
+        if (!is_valid_integer(s)) {
+            cout << "不是合法整数，请重新输入\n>";
+            continue;
+        }
+        char *endptr;
+        long long tmp = strtoll(s.c_str(), &endptr, 10);
+        if (*endptr != '\0') {
+            cout << "数字转换失败，请重新输入\n>";
+            continue;
+        }
+        if (tmp < -2147483648LL || tmp > 2147483647LL) {
+            cout << "整数超出 int 范围，请重新输入\n>";
+            continue;
+        }
+        return (int)tmp;
+    }
 }
 } // namespace other
 using namespace other;
